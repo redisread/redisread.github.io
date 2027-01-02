@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:sy="http://purl.org/rss/1.0/modules/syndication/" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>LLM on ✏VictorHong's Blog</title><link>https://hugo.jiahongw.com/tags/llm/</link><description>Recent content in LLM on ✏VictorHong's Blog</description><generator>Hugo -- gohugo.io</generator><language>zh</language><managingEditor>wujiahong2013@gmail.com (VictorHong)</managingEditor><webMaster>wujiahong2013@gmail.com (VictorHong)</webMaster><copyright>&amp;copy;2021-{year} | VictorHong</copyright><lastBuildDate>Sat, 02 Jan 2027 00:00:00 +0800</lastBuildDate><atom:link href="https://hugo.jiahongw.com/tags/llm/index.xml" rel="self" type="application/rss+xml"/><item><title>Token 和 Context Window：LLM 如何读取、计算和记住文本</title><link>https://hugo.jiahongw.com/20270102/token-and-context-window/</link><pubDate>Sat, 02 Jan 2027 00:00:00 +0800</pubDate><author>wujiahong2013@gmail.com (VictorHong)</author><atom:modified>Sat, 02 Jan 2027 00:00:00 +0800</atom:modified><guid>https://hugo.jiahongw.com/20270102/token-and-context-window/</guid><description>&lt;h2 id="先建立一个正确的直觉"&gt;先建立一个正确的直觉&lt;/h2&gt;
+&lt;p&gt;把大模型想成一个只能处理“数字序列”的程序：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;span class="lnt"&gt;2
+&lt;/span&gt;&lt;span class="lnt"&gt;3
+&lt;/span&gt;&lt;span class="lnt"&gt;4
+&lt;/span&gt;&lt;span class="lnt"&gt;5
+&lt;/span&gt;&lt;span class="lnt"&gt;6
+&lt;/span&gt;&lt;span class="lnt"&gt;7
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-text" data-lang="text"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;人类文本
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ tokenizer 切分成 token
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ token 映射成 token ID
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ token ID 映射成向量
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ Transformer 处理整段序列
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ 输出下一个 token 的概率
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ 重复生成，直到结束
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;所以，模型眼中的文本不是“一个字一个字”地存在，而是一串整数。&lt;code&gt;token&lt;/code&gt; 是模型处理语言的基本单位，&lt;code&gt;context window&lt;/code&gt; 是一次计算最多能容纳的 token 总量。&lt;/p&gt;</description><content:encoded>&lt;h2 id="先建立一个正确的直觉"&gt;先建立一个正确的直觉&lt;/h2&gt;
+&lt;p&gt;把大模型想成一个只能处理“数字序列”的程序：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;span class="lnt"&gt;2
+&lt;/span&gt;&lt;span class="lnt"&gt;3
+&lt;/span&gt;&lt;span class="lnt"&gt;4
+&lt;/span&gt;&lt;span class="lnt"&gt;5
+&lt;/span&gt;&lt;span class="lnt"&gt;6
+&lt;/span&gt;&lt;span class="lnt"&gt;7
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-text" data-lang="text"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;人类文本
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ tokenizer 切分成 token
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ token 映射成 token ID
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ token ID 映射成向量
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ Transformer 处理整段序列
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ 输出下一个 token 的概率
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ 重复生成，直到结束
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;所以，模型眼中的文本不是“一个字一个字”地存在，而是一串整数。&lt;code&gt;token&lt;/code&gt; 是模型处理语言的基本单位，&lt;code&gt;context window&lt;/code&gt; 是一次计算最多能容纳的 token 总量。&lt;/p&gt;
+&lt;h2 id="一token-到底是什么"&gt;一、Token 到底是什么&lt;/h2&gt;
+&lt;h3 id="1-token-不是固定的字词或字符"&gt;1. Token 不是固定的字、词或字符&lt;/h3&gt;
+&lt;p&gt;Token 可以是一个完整单词、单词的一部分、标点符号、空格和空格与单词的组合、一个或多个汉字、UTF-8 字节片段，也可以是对话结构或工具调用使用的特殊标记。&lt;/p&gt;
+&lt;p&gt;例如，同一段文字在不同模型中可能被切成不同的 token。下面的分割只是为了帮助理解，不是所有模型的固定结果：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;span class="lnt"&gt;2
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-text" data-lang="text"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;unhappiness → un + happiness
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;Hello, world! → Hello + , + world + !
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;模型的 tokenizer 决定最终如何切分。“一个英文单词约等于一个 token”或“一个汉字一定等于一个 token”都不是固定规则。&lt;/p&gt;
+&lt;h3 id="2-为什么不直接按字或按词处理"&gt;2. 为什么不直接按字或按词处理&lt;/h3&gt;
+&lt;p&gt;如果按完整单词建立词表，词表会非常大，新词、拼写错误和专有名词也容易变成未知词。如果只按单个字符处理，词表虽然小，但序列会变长，计算成本也更高。&lt;/p&gt;
+&lt;p&gt;Subword tokenizer 取了中间方案：常见片段保留为整体，罕见词拆成更小的片段。这样既能控制词表规模，又能表达新词和未知字符串。&lt;/p&gt;
+&lt;h3 id="3-tokenization-的基本流水线"&gt;3. Tokenization 的基本流水线&lt;/h3&gt;
+&lt;p&gt;现代 tokenizer 通常经历这些步骤：&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;strong&gt;Normalization&lt;/strong&gt;：统一 Unicode、大小写、空格或其他文本形式&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Pre-tokenization&lt;/strong&gt;：先按空格、标点或规则切成较大的片段&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Tokenization model&lt;/strong&gt;：使用 BPE、WordPiece、Unigram 等算法继续切分&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Special tokens&lt;/strong&gt;：加入表示对话边界、文档结束、工具调用等结构的特殊 token&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Token ID&lt;/strong&gt;：把每个 token 映射成词表中的整数&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Decoding&lt;/strong&gt;：模型输出 token ID 后，再按照相反规则还原成人类文本&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;&lt;img src="https://cos.jiahongw.com/posts/ai/20270102/token-context/token-pipeline.png" alt="Token 处理链路：文本如何变成模型可以计算的数字"&gt;&lt;/p&gt;
+&lt;h2 id="二token-如何进入模型内部"&gt;二、Token 如何进入模型内部&lt;/h2&gt;
+&lt;h3 id="1-token-id-不是语义本身"&gt;1. Token ID 不是语义本身&lt;/h3&gt;
+&lt;p&gt;假设 tokenizer 把一句话变成：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-text" data-lang="text"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;[314, 9821, 27, 640]
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;这些数字本身没有“大小关系”，314 也不比 27 更接近某个词。它们只是词表中的索引。&lt;/p&gt;
+&lt;p&gt;模型会先用 embedding table 把每个 ID 查成一个高维向量：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-text" data-lang="text"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;token ID → embedding vector
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;向量才是后续神经网络真正处理的数值表示。&lt;/p&gt;
+&lt;h3 id="2-模型如何知道-token-的顺序"&gt;2. 模型如何知道 token 的顺序&lt;/h3&gt;
+&lt;p&gt;“猫追狗”和“狗追猫”使用的 token 可能相同，但顺序不同，意义也不同。因此模型还需要位置信息。&lt;/p&gt;
+&lt;p&gt;Transformer 会把 token 表示和位置信息结合起来，再交给多层 self-attention 和前馈网络。位置编码的具体实现会因模型而异，但核心问题相同：让模型知道每个 token 在序列中的相对或绝对位置。&lt;/p&gt;
+&lt;h3 id="3-attention-在做什么"&gt;3. Attention 在做什么&lt;/h3&gt;
+&lt;p&gt;可以把 self-attention 理解成：每个 token 在处理自己时，动态查看序列中哪些其他 token 与当前任务相关。&lt;/p&gt;
+&lt;p&gt;在非常简化的表达中，attention 会计算：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;span class="lnt"&gt;2
+&lt;/span&gt;&lt;span class="lnt"&gt;3
+&lt;/span&gt;&lt;span class="lnt"&gt;4
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-text" data-lang="text"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;当前 token 的 Query
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;与其他 token 的 Key 做匹配
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ 得到关注权重
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ 对其他 token 的 Value 加权汇总
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;所以，模型不是只看相邻的词，而是可以建立较远距离的关系。Transformer 架构的核心变化，就是用 attention 处理序列关系，而不依赖传统的循环结构或卷积结构。&lt;/p&gt;
+&lt;h3 id="4-为什么模型是预测下一个-token"&gt;4. 为什么模型是“预测下一个 token”&lt;/h3&gt;
+&lt;p&gt;给定前面的 token 序列，模型会计算词表中每个候选 token 的概率：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;span class="lnt"&gt;2
+&lt;/span&gt;&lt;span class="lnt"&gt;3
+&lt;/span&gt;&lt;span class="lnt"&gt;4
+&lt;/span&gt;&lt;span class="lnt"&gt;5
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-text" data-lang="text"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;“今天的天气很”
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ 好：0.61
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ 冷：0.12
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ 热：0.08
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;→ …
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;然后根据解码策略选择一个 token，把它追加到序列末尾，再预测下一个 token。&lt;/p&gt;
+&lt;p&gt;最终的一段回答，本质上是很多次“根据已有 token 预测下一个 token”的循环。模型并不是先写完整答案再一次性输出。&lt;/p&gt;
+&lt;h2 id="三context-window-是什么"&gt;三、Context Window 是什么&lt;/h2&gt;
+&lt;h3 id="1-它是一次计算的-token-容量"&gt;1. 它是一次计算的 token 容量&lt;/h3&gt;
+&lt;p&gt;Context window 可以理解为模型一次能看到和处理的最大 token 数量。通常至少包含：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;system instructions&lt;/li&gt;
+&lt;li&gt;用户当前消息&lt;/li&gt;
+&lt;li&gt;多轮对话历史&lt;/li&gt;
+&lt;li&gt;工具定义&lt;/li&gt;
+&lt;li&gt;工具调用参数和返回结果&lt;/li&gt;
+&lt;li&gt;RAG 检索到的文档片段&lt;/li&gt;
+&lt;li&gt;模型要生成的输出&lt;/li&gt;
+&lt;li&gt;某些模型的思考 token 或多模态输入 token&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;可以用一个简化公式表示：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-text" data-lang="text"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;输入 token + 输出 token + 模型特有的额外 token ≤ context window 上限
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;不同厂商和模型对“额外 token”的统计方式不同，因此不能只把用户可见文字长度当成上下文占用量。&lt;/p&gt;
+&lt;p&gt;&lt;img src="https://cos.jiahongw.com/posts/ai/20270102/token-context/context-window.png" alt="Context Window：一次请求的 token 预算"&gt;&lt;/p&gt;
+&lt;h3 id="2-context-window-不是永久记忆"&gt;2. Context window 不是永久记忆&lt;/h3&gt;
+&lt;p&gt;如果一段历史被移出 context window，模型在下一次请求中就无法直接利用它，除非系统把它重新放回上下文、压缩成摘要、保存到外部数据库或 memory，或者通过检索再次取回。&lt;/p&gt;
+&lt;p&gt;因此，context window 是“当前工作台”，不是“永久记忆”。&lt;/p&gt;
+&lt;h3 id="3-为什么多轮对话会越来越贵"&gt;3. 为什么多轮对话会越来越贵&lt;/h3&gt;
+&lt;p&gt;最简单的聊天 API 通常会把历史消息和新消息一起发送：&lt;/p&gt;
+&lt;div class="highlight"&gt;&lt;div class="chroma"&gt;
+&lt;table class="lntable"&gt;&lt;tr&gt;&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code&gt;&lt;span class="lnt"&gt;1
+&lt;/span&gt;&lt;span class="lnt"&gt;2
+&lt;/span&gt;&lt;span class="lnt"&gt;3
+&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;
+&lt;td class="lntd"&gt;
+&lt;pre tabindex="0" class="chroma"&gt;&lt;code class="language-text" data-lang="text"&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;第 1 轮：system + user1
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;第 2 轮：system + user1 + assistant1 + user2
+&lt;/span&gt;&lt;/span&gt;&lt;span class="line"&gt;&lt;span class="cl"&gt;第 3 轮：system + user1 + assistant1 + user2 + assistant2 + user3
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;
+&lt;/div&gt;
+&lt;/div&gt;&lt;p&gt;即使模型只输出很短的答案，输入上下文也可能越来越长。长对话会带来输入 token 增加、成本上升、attention 计算变重、延迟变高、更加接近 context window 上限，以及旧信息被截断、压缩或遗忘等现象。&lt;/p&gt;
+&lt;p&gt;Prompt caching 可以减少重复前缀的计算或计费，但它不会把 context window 变大，也不会自动解决上下文组织问题。&lt;/p&gt;
+&lt;h3 id="4-context-window-和-max-output-tokens-不是同一个概念"&gt;4. Context window 和 max output tokens 不是同一个概念&lt;/h3&gt;
+&lt;p&gt;Context window 是整个请求可容纳的总 token 预算。Max output tokens 是允许模型最多生成多少输出 token。&lt;/p&gt;
+&lt;p&gt;例如，context window 是 100,000 tokens，输入已经占用 92,000 tokens，那么可用输出空间最多只剩约 8,000 tokens。即使 &lt;code&gt;max_output_tokens&lt;/code&gt; 配置成 20,000，实际也不能突破总窗口。&lt;/p&gt;
+&lt;p&gt;不同模型可能对输入和输出采用不同的上限或计费方式，API 通常会通过 usage 字段返回实际统计。&lt;/p&gt;
+&lt;h2 id="四token-和-context-window-的关系"&gt;四、Token 和 Context Window 的关系&lt;/h2&gt;
+&lt;p&gt;Token 是计量单位，Context window 是容器容量。一篇文章、一个工具定义、十轮聊天记录和一张图片，最终都会消耗某种形式的上下文预算，但消耗量不一定与人类感知的字数成正比。&lt;/p&gt;
+&lt;p&gt;Tokenizer 可能把常见汉字、标点和重复片段压缩成不同长度的 token。英文、中文、代码、URL、表格、JSON 和随机 ID 的 token 密度也不同。&lt;/p&gt;
+&lt;p&gt;因此，“一 token 等于四个字符”只能当粗略估算。中文文本不能直接套英文换算。代码和 JSON 经常比普通自然语言更占 token。不同模型的 tokenizer 结果也可能不一样。&lt;/p&gt;
+&lt;h2 id="五为什么会出现-context-overflow"&gt;五、为什么会出现 Context Overflow&lt;/h2&gt;
+&lt;p&gt;常见原因不是“文字太多”这么简单，而是所有输入部分加起来超过预算：&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;system prompt 太长&lt;/li&gt;
+&lt;li&gt;工具定义过多或 schema 过于冗长&lt;/li&gt;
+&lt;li&gt;多轮历史没有裁剪&lt;/li&gt;
+&lt;li&gt;工具返回了完整日志、HTML 或大文件&lt;/li&gt;
+&lt;li&gt;RAG 一次塞入过多低相关文档&lt;/li&gt;
+&lt;li&gt;预留的输出空间过大&lt;/li&gt;
+&lt;li&gt;图片、音频、视频等多模态内容也占用上下文&lt;/li&gt;
+&lt;li&gt;模型的实际上限低于产品界面宣传值&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h2 id="六总结"&gt;六、总结&lt;/h2&gt;
+&lt;p&gt;人类文本先由 tokenizer 切分成 token，再映射为 token ID 和 embedding。Transformer 通过 attention 处理这些向量，反复预测下一个 token，最终生成回答。模型并不是直接“理解”字、句子或网页，而是在数字表示上进行计算。&lt;/p&gt;
+&lt;p&gt;Token 是模型处理信息的基本计量单位，影响输入输出长度、计算量和成本。Token ID 只是词表索引，真正进入神经网络计算的是 embedding 等向量表示。Attention 负责在当前序列中建立不同 token 之间的关系。Context window 是一次请求的总工作空间，不是永久记忆，也不等于模型的理解能力。&lt;/p&gt;
+&lt;h2 id="参考资料"&gt;参考资料&lt;/h2&gt;
+&lt;ol&gt;
+&lt;li&gt;&lt;a href="https://huggingface.co/docs/tokenizers/main/guides/pipeline"&gt;Hugging Face Tokenization Pipeline&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href="https://arxiv.org/abs/1706.03762"&gt;Attention Is All You Need&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href="https://platform.openai.com/tokenizer"&gt;OpenAI Tokenizer&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href="https://platform.claude.com/docs/en/build-with-claude/token-counting"&gt;Anthropic Token Counting&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href="https://aistudio.google.com/docs/tokens"&gt;Google Gemini Tokens&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href="https://arxiv.org/abs/2307.03172"&gt;Lost in the Middle&lt;/a&gt;&lt;/li&gt;
+&lt;/ol&gt;</content:encoded><dc:creator>VictorHong</dc:creator><media:content url="https://cos.jiahongw.com/posts/ai/20270102/token-context/cover.png" medium="image"><media:title type="html">featured image</media:title></media:content><category>AI</category><category>Token</category><category>LLM</category><category>Transformer</category><category>Context Window</category><category>AI</category></item></channel></rss>
